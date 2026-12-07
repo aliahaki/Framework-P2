@@ -44,8 +44,11 @@ public static class Program
         // Controllers registreren
         builder.Services.AddControllers();
 
-        // GameService registreren
+        // Week 4: GameService registreren
         builder.Services.AddScoped<GameService>();
+
+        // Week 5: MovementService registreren
+        builder.Services.AddScoped<MovementService>();
     }
 
     // API-routes instellen

@@ -116,4 +116,34 @@ public class GameController : ControllerBase
             });
         }
     }
+
+    // Week 5: bewegen naar het volgende level
+    [HttpPost("{id:int}/move")]
+    public async Task<ActionResult<GameResponse>> Move(int id)
+    {
+        try
+        {
+            // GameService geeft de actie door aan MovementService
+            GameResponse game = await _gameService.MoveAsync(id);
+
+            // HTTP 200: beweging gelukt
+            return Ok(game);
+        }
+        catch (KeyNotFoundException uitzondering)
+        {
+            // HTTP 404: game bestaat niet
+            return NotFound(new
+            {
+                message = uitzondering.Message
+            });
+        }
+        catch (InvalidOperationException uitzondering)
+        {
+            // HTTP 409: game is al afgelopen
+            return Conflict(new
+            {
+                message = uitzondering.Message
+            });
+        }
+    }
 }

@@ -12,9 +12,15 @@ public class GameService
     // Week 4: verbinding met de database
     private readonly GameDbContext _context;
 
-    public GameService(GameDbContext context)
+    // Week 5: service voor bewegen
+    private readonly MovementService _movement;
+
+    public GameService(
+        GameDbContext context,
+        MovementService movement)
     {
         _context = context;
+        _movement = movement;
     }
 
     // Week 2: informatie over Quiz Challenge
@@ -155,10 +161,20 @@ public class GameService
             PlayerName = speler.Name,
             CurrentLocation = game.CurrentLocation,
             Message = $"Welkom bij Quiz Challenge, {speler.Name}!",
+
+            // Week 4: quizgegevens
             Score = game.Score,
             Lives = game.Lives,
             CurrentQuestion = game.CurrentQuestion,
-            JokerUsed = game.JokerUsed
+            JokerUsed = game.JokerUsed,
+
+            // Week 5: level en gezondheid
+            CurrentLevel = game.CurrentLevel,
+            CurrentRoomType = game.CurrentRoomType.ToString(),
+            Health = speler.Health,
+            MaxHealth = speler.MaxHealth,
+            IsFinished = game.IsFinished,
+            IsWon = game.IsWon
         };
     }
 
@@ -183,10 +199,20 @@ public class GameService
             PlayerName = game.Player.Name,
             CurrentLocation = game.CurrentLocation,
             Message = "Opgeslagen game gevonden!",
+
+            // Week 4: quizgegevens
             Score = game.Score,
             Lives = game.Lives,
             CurrentQuestion = game.CurrentQuestion,
-            JokerUsed = game.JokerUsed
+            JokerUsed = game.JokerUsed,
+
+            // Week 5: level en gezondheid
+            CurrentLevel = game.CurrentLevel,
+            CurrentRoomType = game.CurrentRoomType.ToString(),
+            Health = game.Player.Health,
+            MaxHealth = game.Player.MaxHealth,
+            IsFinished = game.IsFinished,
+            IsWon = game.IsWon
         };
     }
 
@@ -247,11 +273,28 @@ public class GameService
             PlayerName = game.Player.Name,
             CurrentLocation = game.CurrentLocation,
             Message = "Spelvoortgang opgeslagen!",
+
+            // Week 4: quizgegevens
             Score = game.Score,
             Lives = game.Lives,
             CurrentQuestion = game.CurrentQuestion,
-            JokerUsed = game.JokerUsed
+            JokerUsed = game.JokerUsed,
+
+            // Week 5: level en gezondheid
+            CurrentLevel = game.CurrentLevel,
+            CurrentRoomType = game.CurrentRoomType.ToString(),
+            Health = game.Player.Health,
+            MaxHealth = game.Player.MaxHealth,
+            IsFinished = game.IsFinished,
+            IsWon = game.IsWon
         };
+    }
+
+    // Week 5: bewegen naar het volgende level
+    public async Task<GameResponse> MoveAsync(int gameId)
+    {
+        // MovementService bepaalt de spelregels
+        return await _movement.MoveAsync(gameId);
     }
 }
 

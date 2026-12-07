@@ -18,7 +18,7 @@ public class GameResponse
 
     public string Message { get; set; } = "";
 
-    // Gegevens om de quiz later te hervatten
+    // Quiz Challenge
     public int Score { get; set; }
 
     public int Lives { get; set; }
@@ -26,12 +26,29 @@ public class GameResponse
     public int CurrentQuestion { get; set; }
 
     public bool JokerUsed { get; set; }
+
+    // Week 5: bewegen en gezondheid
+    public int CurrentLevel { get; set; }
+
+    public string CurrentRoomType { get; set; } = "";
+
+    public int Health { get; set; }
+
+    public int MaxHealth { get; set; }
+
+    public bool IsFinished { get; set; }
+
+    public bool IsWon { get; set; }
 }
+
 // Week 4: voortgang van een game opslaan
 public class UpdateGameRequest
 {
     public int Score { get; set; }
+
     public int Lives { get; set; }
+
     public int CurrentQuestion { get; set; }
+
     public bool JokerUsed { get; set; }
 }
