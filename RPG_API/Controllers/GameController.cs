@@ -34,28 +34,82 @@ public class GameController : ControllerBase
         return Ok(_gameService.GetInfo());
     }
 
-    // Quizvragen ophalen
+    // Week 2: quizvragen ophalen
     [HttpGet("vragen")]
     public IActionResult Vragen()
     {
         return Ok(_gameService.GetVragen());
     }
 
-    // Week 3: een nieuw spel starten
+    // Week 3 en 4: nieuw spel starten en opslaan in MySQL
     [HttpPost]
     public async Task<ActionResult<GameResponse>> Start(
         StartGameRequest request)
     {
         try
         {
-            // De spelregels staan in GameService
+            // GameService maakt de speler en game aan
             GameResponse spel = await _gameService.StartAsync(request);
 
+            // HTTP 200: spel succesvol aangemaakt
             return Ok(spel);
         }
         catch (ArgumentException uitzondering)
         {
-            // Ongeldige spelernaam geeft HTTP 400
+            // HTTP 400: ongeldige spelernaam
+            return BadRequest(new
+            {
+                message = uitzondering.Message
+            });
+        }
+    }
+
+    // Week 4: opgeslagen game ophalen via het ID
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<GameResponse>> GetGame(int id)
+    {
+        // Game ophalen via GameService
+        GameResponse? game = await _gameService.GetAsync(id);
+
+        // HTTP 404: game bestaat niet
+        if (game == null)
+        {
+            return NotFound(new
+            {
+                message = "Deze game bestaat niet."
+            });
+        }
+
+        // HTTP 200: opgeslagen game teruggeven
+        return Ok(game);
+    }
+
+    // Week 4: spelvoortgang bijwerken via PUT
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<GameResponse>> UpdateGame(
+        int id,
+        UpdateGameRequest request)
+    {
+        try
+        {
+            // GameService werkt de voortgang bij in MySQL
+            GameResponse? game = await _gameService.UpdateAsync(id, request);
+
+            // HTTP 404: game bestaat niet
+            if (game == null)
+            {
+                return NotFound(new
+                {
+                    message = "Deze game bestaat niet."
+                });
+            }
+
+            // HTTP 200: voortgang succesvol opgeslagen
+            return Ok(game);
+        }
+        catch (ArgumentException uitzondering)
+        {
+            // HTTP 400: ongeldige spelgegevens
             return BadRequest(new
             {
                 message = uitzondering.Message

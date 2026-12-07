@@ -1,10 +1,22 @@
 
 using Game.Api.Models;
+using Game.Domain;
+using Game.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using GameEntity = Game.Domain.Entities.Game;
 
 namespace Game.Api.Services;
 
 public class GameService
 {
+    // Week 4: verbinding met de database
+    private readonly GameDbContext _context;
+
+    public GameService(GameDbContext context)
+    {
+        _context = context;
+    }
+
     // Week 2: informatie over Quiz Challenge
     public SpelInformatie GetInfo()
     {
@@ -15,7 +27,7 @@ public class GameService
         );
     }
 
-    // Week 2: de quizvragen ophalen
+    // Week 2: quizvragen ophalen
     public List<QuizVraag> GetVragen()
     {
         return new List<QuizVraag>
@@ -98,40 +110,159 @@ public class GameService
         };
     }
 
-    // Week 3: een nieuw spel starten via de API
-    public Task<GameResponse> StartAsync(StartGameRequest request)
+    // Week 4: nieuw spel opslaan in MySQL
+    public async Task<GameResponse> StartAsync(StartGameRequest request)
     {
         // Spelernaam controleren
-        if (string.IsNullOrWhiteSpace(request.PlayerName))
+        if (request == null ||
+            string.IsNullOrWhiteSpace(request.PlayerName))
         {
             throw new ArgumentException(
                 "Je moet eerst een spelernaam invullen."
             );
         }
 
-        string spelerNaam = request.PlayerName.Trim();
-
-        // Tijdelijk spel zonder database
-        GameResponse spel = new GameResponse
+        // Nieuwe speler aanmaken
+        Player speler = new Player
         {
-            Id = 1,
-            CurrentLocation = "Quizzaal",
-            Message = $"Welkom bij Quiz Challenge, {spelerNaam}!"
+            Name = request.PlayerName.Trim()
         };
 
-        // Tijdelijk resultaat teruggeven als Task
-        return Task.FromResult(spel);
+        // Nieuwe game maken en koppelen aan de speler
+        GameEntity game = new GameEntity
+        {
+            Player = speler,
+            CurrentLocation = "Quizzaal",
+            CurrentLevel = 1,
+            IsFinished = false,
+            IsWon = false,
+            Score = 0,
+            Lives = 3,
+            CurrentQuestion = 1,
+            JokerUsed = false
+        };
+
+        // Game toevoegen aan de database
+        _context.Games.Add(game);
+
+        // Speler en game opslaan in MySQL
+        await _context.SaveChangesAsync();
+
+        // Opgeslagen gegevens teruggeven aan de console
+        return new GameResponse
+        {
+            Id = game.Id,
+            PlayerName = speler.Name,
+            CurrentLocation = game.CurrentLocation,
+            Message = $"Welkom bij Quiz Challenge, {speler.Name}!",
+            Score = game.Score,
+            Lives = game.Lives,
+            CurrentQuestion = game.CurrentQuestion,
+            JokerUsed = game.JokerUsed
+        };
+    }
+
+    // Week 4: opgeslagen game ophalen uit MySQL
+    public async Task<GameResponse?> GetAsync(int gameId)
+    {
+        // Game zoeken met de bijbehorende speler
+        var game = await _context.Games
+            .Include(g => g.Player)
+            .SingleOrDefaultAsync(g => g.Id == gameId);
+
+        // Als de game niet bestaat
+        if (game == null)
+        {
+            return null;
+        }
+
+        // Gegevens uit de database teruggeven als DTO
+        return new GameResponse
+        {
+            Id = game.Id,
+            PlayerName = game.Player.Name,
+            CurrentLocation = game.CurrentLocation,
+            Message = "Opgeslagen game gevonden!",
+            Score = game.Score,
+            Lives = game.Lives,
+            CurrentQuestion = game.CurrentQuestion,
+            JokerUsed = game.JokerUsed
+        };
+    }
+
+    // Week 4: spelvoortgang bijwerken in MySQL
+    public async Task<GameResponse?> UpdateAsync(
+        int gameId,
+        UpdateGameRequest request)
+    {
+        // Nieuwe gegevens controleren
+        if (request == null ||
+            request.Score < 0 ||
+            request.Score > 100 ||
+            request.Score % 10 != 0 ||
+            request.Lives < 0 ||
+            request.Lives > 3 ||
+            request.CurrentQuestion < 1 ||
+            request.CurrentQuestion > 11)
+        {
+            throw new ArgumentException("Ongeldige spelgegevens.");
+        }
+
+        // Game zoeken met de bijbehorende speler
+        var game = await _context.Games
+            .Include(g => g.Player)
+            .SingleOrDefaultAsync(g => g.Id == gameId);
+
+        // Game bestaat niet
+        if (game == null)
+        {
+            return null;
+        }
+
+        // Controleren of het spel al klaar is
+        if (game.IsFinished)
+        {
+            throw new ArgumentException("Dit spel is al afgelopen.");
+        }
+
+        // Voortgang aanpassen
+        game.Score = request.Score;
+        game.Lives = request.Lives;
+        game.CurrentQuestion = request.CurrentQuestion;
+        game.JokerUsed = request.JokerUsed;
+
+        // Controleren of de quiz afgelopen is
+        game.IsFinished = game.Lives == 0 ||
+                          game.CurrentQuestion > 10;
+
+        game.IsWon = game.IsFinished && game.Lives > 0;
+
+        // Gegevens opslaan in MySQL
+        await _context.SaveChangesAsync();
+
+        // Bijgewerkte gegevens teruggeven
+        return new GameResponse
+        {
+            Id = game.Id,
+            PlayerName = game.Player.Name,
+            CurrentLocation = game.CurrentLocation,
+            Message = "Spelvoortgang opgeslagen!",
+            Score = game.Score,
+            Lives = game.Lives,
+            CurrentQuestion = game.CurrentQuestion,
+            JokerUsed = game.JokerUsed
+        };
     }
 }
 
-// Spelinformatie uit Week 2
+// DTO voor spelinformatie
 public record SpelInformatie(
     string Titel,
     string Omschrijving,
     int AantalVragen
 );
 
-// Quizvraag uit Week 2
+// DTO voor quizvragen
 public record QuizVraag(
     int Id,
     string Vraag,
