@@ -1,6 +1,7 @@
 
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Game.Api.Features.Game;
 
 namespace Game.Domain.Entities;
 
@@ -15,7 +16,8 @@ public class Game
 
     public virtual Player Player { get; set; } = null!;
 
-    public string CurrentLocation { get; set; } = "Quizzaal";
+    // Week 4: opgeslagen gametoestand
+    public string CurrentLocation { get; set; } = "";
 
     public int CurrentLevel { get; set; } = 1;
 
@@ -23,7 +25,7 @@ public class Game
 
     public bool IsWon { get; set; }
 
-    // Extra gegevens voor Quiz Challenge
+    // Quiz Challenge
     public int Score { get; set; } = 0;
 
     public int Lives { get; set; } = 3;
@@ -31,4 +33,7 @@ public class Game
     public int CurrentQuestion { get; set; } = 1;
 
     public bool JokerUsed { get; set; } = false;
+
+    // Week 5: huidige soort ruimte
+    public RoomType CurrentRoomType { get; set; } = RoomType.Normal;
 }

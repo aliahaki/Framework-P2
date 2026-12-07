@@ -42,6 +42,9 @@ namespace RPG_API.Migrations
                     b.Property<int>("CurrentQuestion")
                         .HasColumnType("int");
 
+                    b.Property<int>("CurrentRoomType")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsFinished")
                         .HasColumnType("tinyint(1)");
 
