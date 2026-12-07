@@ -48,8 +48,12 @@ public class Program
                     await ToonOpgeslagenGame(httpClient);
                     break;
 
+                case "5":
+                    await BeweegNaarVolgendLevel(httpClient);
+                    break;
+
                 default:
-                    Console.WriteLine("Kies 1, 2, 3 of 4.");
+                    Console.WriteLine("Kies 1, 2, 3, 4 of 5.");
                     break;
             }
 
@@ -67,6 +71,7 @@ public class Program
         Console.WriteLine("2. Afsluiten");
         Console.WriteLine("3. Spelinformatie");
         Console.WriteLine("4. Opgeslagen game ophalen");
+        Console.WriteLine("5. Naar volgend level bewegen");
         Console.WriteLine("================================");
     }
 
@@ -140,7 +145,7 @@ public class Program
         await SpeelQuiz(httpClient, nieuwSpel);
     }
 
-    // Quiz spelen of een opgeslagen quiz hervatten
+    // Week 4: quiz spelen of een opgeslagen quiz hervatten
     private static async Task SpeelQuiz(
         HttpClient httpClient,
         GameResponseDto game)
@@ -177,15 +182,14 @@ public class Program
             return;
         }
 
-        // Willekeurige volgorde, maar dezelfde volgorde
-        // bij het hervatten van hetzelfde game-ID
+        // Dezelfde vraagvolgorde bij hetzelfde game-ID
         Random willekeurig = new Random(game.Id);
 
         vragen = vragen
             .OrderBy(vraag => willekeurig.Next())
             .ToList();
 
-        // Beginnen met de gegevens uit MySQL
+        // Gegevens ophalen uit MySQL
         int score = game.Score;
         int levens = game.Lives;
         bool jokerGebruikt = game.JokerUsed;
@@ -193,10 +197,12 @@ public class Program
         int startVraag = game.CurrentQuestion - 1;
         int beantwoordeVragen = startVraag;
 
-        // Controleren of de quiz al afgelopen is
-        if (levens <= 0 || startVraag >= vragen.Count)
+        // Geen nieuwe acties bij een afgelopen game
+        if (game.IsFinished ||
+            levens <= 0 ||
+            startVraag >= vragen.Count)
         {
-            Console.WriteLine("Deze quiz is al afgelopen.");
+            Console.WriteLine("Deze game is al afgelopen.");
             Console.WriteLine($"Eindscore: {score} punten");
             return;
         }
@@ -341,7 +347,7 @@ public class Program
                     nieuweLevens--;
                 }
 
-                // Week 4: na elke vraag opslaan in MySQL
+                // Week 4: voortgang opslaan na elke vraag
                 bool gelukt = await SlaVoortgangOp(
                     httpClient,
                     game.Id,
@@ -362,7 +368,6 @@ public class Program
                     return;
                 }
 
-                // Gegevens aanpassen na succesvol opslaan
                 score = nieuweScore;
                 levens = nieuweLevens;
 
@@ -376,6 +381,7 @@ public class Program
                     Console.WriteLine();
                     Console.WriteLine("HELAAS, FOUT ANTWOORD!");
                     Console.WriteLine("Je verliest 1 leven.");
+
                     Console.WriteLine(
                         $"Het juiste antwoord was: " +
                         $"{vraag.Antwoorden[vraag.JuistAntwoord - 1]}"
@@ -414,7 +420,9 @@ public class Program
             Console.WriteLine("Je hebt de quiz afgerond!");
         }
 
-        Console.WriteLine("Je eindresultaat is opgeslagen in MySQL.");
+        Console.WriteLine(
+            "Je eindresultaat is opgeslagen in MySQL."
+        );
         Console.WriteLine("================================");
     }
 
@@ -481,7 +489,7 @@ public class Program
 
         try
         {
-            // Opgeslagen game ophalen uit MySQL via de API
+            // Game ophalen via de API
             using HttpResponseMessage antwoord =
                 await httpClient.GetAsync($"api/game/{gameId}");
 
@@ -515,6 +523,11 @@ public class Program
             Console.WriteLine($"Game-ID: {game.Id}");
             Console.WriteLine($"Speler: {game.PlayerName}");
             Console.WriteLine($"Locatie: {game.CurrentLocation}");
+            Console.WriteLine($"Level: {game.CurrentLevel}");
+            Console.WriteLine($"Ruimte: {game.CurrentRoomType}");
+            Console.WriteLine(
+                $"Gezondheid: {game.Health}/{game.MaxHealth}"
+            );
             Console.WriteLine($"Score: {game.Score} punten");
             Console.WriteLine($"Levens: {game.Lives}");
             Console.WriteLine($"Huidige vraag: {game.CurrentQuestion}");
@@ -523,8 +536,11 @@ public class Program
             );
             Console.WriteLine("================================");
 
-            // Controleren of de quiz al klaar is
-            if (game.Lives <= 0 || game.CurrentQuestion > 10)
+            // Een afgelopen game kan bekeken worden,
+            // maar niet meer gespeeld worden
+            if (game.IsFinished ||
+                game.Lives <= 0 ||
+                game.CurrentQuestion > 10)
             {
                 Console.WriteLine(
                     "Dit spel is afgelopen en kan niet worden hervat."
@@ -532,8 +548,8 @@ public class Program
                 return;
             }
 
-            // Vragen of de speler verder wil spelen
             Console.Write("Wil je verder spelen? (j/n): ");
+
             string keuze =
                 Console.ReadLine()?.Trim().ToLowerInvariant() ?? "";
 
@@ -545,6 +561,103 @@ public class Program
             {
                 Console.WriteLine("Terug naar het hoofdmenu.");
             }
+        }
+        catch (HttpRequestException)
+        {
+            Console.WriteLine("Kan geen verbinding maken met de API.");
+        }
+        catch (TaskCanceledException)
+        {
+            Console.WriteLine("De API reageert niet op tijd.");
+        }
+        catch (JsonException)
+        {
+            Console.WriteLine("Ongeldig antwoord van de API.");
+        }
+    }
+
+    // Week 5: bewegen naar het volgende level via POST
+    private static async Task BeweegNaarVolgendLevel(
+        HttpClient httpClient)
+    {
+        Console.Write("Vul je game-ID in: ");
+        string invoer = Console.ReadLine()?.Trim() ?? "";
+
+        // Game-ID controleren
+        if (!int.TryParse(invoer, out int gameId) || gameId <= 0)
+        {
+            Console.WriteLine("Vul een geldig game-ID in.");
+            return;
+        }
+
+        try
+        {
+            // Console verstuurt alleen het game-ID en de actie
+            // De API bepaalt het level en de gezondheid
+            using HttpResponseMessage antwoord =
+                await httpClient.PostAsync(
+                    $"api/game/{gameId}/move",
+                    null
+                );
+
+            // Onbekende game
+            if ((int)antwoord.StatusCode == 404)
+            {
+                Console.WriteLine("Deze game bestaat niet.");
+                return;
+            }
+
+            // Game is afgelopen
+            if ((int)antwoord.StatusCode == 409)
+            {
+                Console.WriteLine(
+                    "Deze game is al afgelopen. Bewegen mag niet meer."
+                );
+                return;
+            }
+
+            if (!antwoord.IsSuccessStatusCode)
+            {
+                Console.WriteLine(
+                    $"Bewegen mislukt. HTTP {(int)antwoord.StatusCode}."
+                );
+                return;
+            }
+
+            // Response van de API ophalen
+            GameResponseDto? game =
+                await antwoord.Content.ReadFromJsonAsync<GameResponseDto>();
+
+            if (game == null)
+            {
+                Console.WriteLine("Geen spelgegevens ontvangen.");
+                return;
+            }
+
+            // Nieuwe speltoestand tonen
+            Console.WriteLine();
+            Console.WriteLine("================================");
+            Console.WriteLine("          VOLGEND LEVEL");
+            Console.WriteLine("================================");
+            Console.WriteLine($"Speler: {game.PlayerName}");
+            Console.WriteLine($"Level: {game.CurrentLevel}");
+            Console.WriteLine($"Ruimte: {game.CurrentRoomType}");
+            Console.WriteLine($"Locatie: {game.CurrentLocation}");
+            Console.WriteLine(
+                $"Gezondheid: {game.Health}/{game.MaxHealth}"
+            );
+            Console.WriteLine(game.Message);
+
+            if (game.IsFinished)
+            {
+                Console.WriteLine();
+
+                Console.WriteLine(
+                    game.IsWon ? "SPEL GEWONNEN!" : "GAME OVER!"
+                );
+            }
+
+            Console.WriteLine("================================");
         }
         catch (HttpRequestException)
         {
@@ -642,7 +755,7 @@ public record QuizVraagDto(
 // Nieuw spel starten
 public record StartGameRequestDto(string PlayerName);
 
-// Spelgegevens ontvangen
+// Gegevens terugkrijgen vanuit de API
 public record GameResponseDto(
     int Id,
     string CurrentLocation,
@@ -651,10 +764,18 @@ public record GameResponseDto(
     int Score,
     int Lives,
     int CurrentQuestion,
-    bool JokerUsed
+    bool JokerUsed,
+
+    // Week 5: level, ruimte en gezondheid
+    int CurrentLevel,
+    string CurrentRoomType,
+    int Health,
+    int MaxHealth,
+    bool IsFinished,
+    bool IsWon
 );
 
-// Week 4: nieuwe voortgang versturen
+// Week 4: quizvoortgang versturen
 public record UpdateGameRequestDto(
     int Score,
     int Lives,
